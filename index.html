@@ -1,0 +1,4032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BetweenUs — Questions for Lovers</title>
+
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#c9656e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="BetweenUs">
+    <link rel="apple-touch-icon" href="icons/icon-152x152.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-96x96.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-72x72.png">
+    <meta name="description" content="A romantic app for couples to explore meaningful questions together and play fun games">
+
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Nunito:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/mqtt@5.5.0/dist/mqtt.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #fef9f7;
+            --bg-secondary: #fff5f3;
+            --text-primary: #4a3333;
+            --text-secondary: #7a5a5a;
+            --accent: #c9656e;
+            --accent-light: #e8a5ab;
+            --accent-glow: rgba(201, 101, 110, 0.3);
+            --card-bg: linear-gradient(145deg, #ffffff, #fff8f6);
+            --shadow: rgba(74, 51, 51, 0.08);
+            --shadow-strong: rgba(74, 51, 51, 0.15);
+            --success: #4a9c6d;
+            --success-glow: rgba(74, 156, 109, 0.3);
+        }
+
+        .dark {
+            --bg-primary: #1a1215;
+            --bg-secondary: #251a1c;
+            --text-primary: #f5e6e8;
+            --text-secondary: #c9a5a9;
+            --accent: #e8848c;
+            --accent-light: #c9656e;
+            --accent-glow: rgba(232, 132, 140, 0.25);
+            --card-bg: linear-gradient(145deg, #2a1f21, #221819);
+            --shadow: rgba(0, 0, 0, 0.3);
+            --shadow-strong: rgba(0, 0, 0, 0.5);
+            --success: #5cb87a;
+            --success-glow: rgba(92, 184, 122, 0.3);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            transition: background 0.5s ease, color 0.5s ease;
+        }
+
+        .background-pattern {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+
+        .floating-heart {
+            position: absolute;
+            opacity: 0.04;
+            animation: floatHeart 20s ease-in-out infinite;
+        }
+
+        .dark .floating-heart {
+            opacity: 0.06;
+        }
+
+        @keyframes floatHeart {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            25% { transform: translateY(-20px) rotate(5deg); }
+            50% { transform: translateY(-10px) rotate(-3deg); }
+            75% { transform: translateY(-25px) rotate(3deg); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: fadeInDown 1s ease-out;
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            position: relative;
+        }
+
+        .logo-icon svg {
+            fill: var(--accent);
+            filter: drop-shadow(0 4px 12px var(--accent-glow));
+            animation: heartbeat 2s ease-in-out infinite;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            14% { transform: scale(1.1); }
+            28% { transform: scale(1); }
+            42% { transform: scale(1.1); }
+            56% { transform: scale(1); }
+        }
+
+        h1 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2.8rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: 0.02em;
+        }
+
+        .tagline {
+            font-family: 'Cormorant Garamond', serif;
+            font-style: italic;
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        .categories {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-bottom: 30px;
+            animation: fadeIn 1s ease-out 0.3s both;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .category-btn {
+            padding: 10px 18px;
+            border: 1.5px solid var(--accent-light);
+            background: transparent;
+            border-radius: 30px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 400;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .category-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .category-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .card-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            perspective: 1000px;
+            animation: fadeIn 1s ease-out 0.5s both;
+        }
+
+        .question-card {
+            width: 100%;
+            max-width: 400px;
+            min-height: 280px;
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 40px 30px;
+            box-shadow:
+                0 10px 40px var(--shadow),
+                0 2px 10px var(--shadow);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.4s ease, box-shadow 0.4s ease;
+        }
+
+        .question-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at center, var(--accent-glow) 0%, transparent 50%);
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            pointer-events: none;
+        }
+
+        .question-card:hover {
+            transform: translateY(-5px);
+            box-shadow:
+                0 20px 60px var(--shadow-strong),
+                0 5px 20px var(--shadow);
+        }
+
+        .question-card:hover::before {
+            opacity: 0.5;
+        }
+
+        .card-decoration {
+            position: absolute;
+            opacity: 0.06;
+            pointer-events: none;
+        }
+
+        .card-decoration.top-left {
+            top: 15px;
+            left: 15px;
+            width: 60px;
+        }
+
+        .card-decoration.bottom-right {
+            bottom: 15px;
+            right: 15px;
+            width: 60px;
+            transform: rotate(180deg);
+        }
+
+        .question-text {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.5rem;
+            line-height: 1.6;
+            color: var(--text-primary);
+            position: relative;
+            z-index: 1;
+        }
+
+        .placeholder-text {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .loading-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .loading-hearts {
+            display: flex;
+            gap: 8px;
+        }
+
+        .loading-heart {
+            width: 12px;
+            height: 12px;
+            background: var(--accent);
+            border-radius: 50%;
+            animation: loadingPulse 1.4s ease-in-out infinite;
+        }
+
+        .loading-heart:nth-child(2) { animation-delay: 0.2s; }
+        .loading-heart:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes loadingPulse {
+            0%, 100% { transform: scale(0.8); opacity: 0.5; }
+            50% { transform: scale(1.2); opacity: 1; }
+        }
+
+        .loading-text {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+        }
+
+        .generate-btn {
+            margin-top: 30px;
+            padding: 16px 40px;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+            border: none;
+            border-radius: 50px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 6px 30px var(--accent-glow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .generate-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .generate-btn:hover::before {
+            left: 100%;
+        }
+
+        .generate-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 40px var(--accent-glow);
+        }
+
+        .generate-btn:active {
+            transform: translateY(-1px);
+        }
+
+        .generate-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .history-section {
+            margin-top: 50px;
+            animation: fadeIn 1s ease-out 0.7s both;
+        }
+
+        .history-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .history-header h2 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .history-line {
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, var(--accent-light), transparent);
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .history-item {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px var(--shadow);
+            border-left: 3px solid var(--accent);
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.1rem;
+            line-height: 1.5;
+            color: var(--text-primary);
+            animation: slideIn 0.4s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .history-item .category-tag {
+            display: inline-block;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent);
+            margin-bottom: 8px;
+        }
+
+        .empty-history {
+            text-align: center;
+            padding: 30px;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .download-pdf-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            background: transparent;
+            border: 1.5px solid var(--accent-light);
+            border-radius: 20px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-left: auto;
+        }
+
+        .download-pdf-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        .download-pdf-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .download-pdf-btn svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        /* Game Section Styles */
+        .game-btn {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .game-section {
+            display: none;
+            width: 100%;
+            max-width: 400px;
+            margin: 0 auto;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .game-section.active {
+            display: block;
+        }
+
+        .game-card {
+            background: var(--card-bg);
+            border-radius: 24px;
+            padding: 24px;
+            box-shadow: 0 8px 40px var(--shadow);
+            border: 1px solid var(--accent-light);
+        }
+
+        .game-header {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .game-header h3 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.4rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .game-header p {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .game-word-display {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 12px 16px;
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .game-word-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .game-word {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .canvas-container {
+            position: relative;
+            background: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 16px;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .dark .canvas-container {
+            background: #2a2a2a;
+        }
+
+        #drawingCanvas {
+            display: block;
+            width: 100%;
+            height: 280px;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        .canvas-tools {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .tool-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: 1.5px solid var(--accent-light);
+            background: var(--bg-secondary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+        }
+
+        .tool-btn:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .tool-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .tool-btn.active svg {
+            fill: white;
+        }
+
+        .tool-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: var(--text-secondary);
+        }
+
+        .color-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .color-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .color-btn.active {
+            border-color: var(--text-primary);
+            box-shadow: 0 0 0 2px var(--bg-primary);
+        }
+
+        .brush-sizes {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .size-btn {
+            border-radius: 50%;
+            background: var(--text-secondary);
+            border: 2px solid transparent;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .size-btn:hover {
+            background: var(--accent);
+        }
+
+        .size-btn.active {
+            background: var(--accent);
+            border-color: var(--text-primary);
+        }
+
+        .size-small { width: 12px; height: 12px; }
+        .size-medium { width: 18px; height: 18px; }
+        .size-large { width: 24px; height: 24px; }
+
+        .game-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .game-btn-action {
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .game-btn-action svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        .game-btn-primary {
+            background: var(--accent);
+            color: white;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .game-btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px var(--accent-glow);
+        }
+
+        .game-btn-secondary {
+            background: transparent;
+            color: var(--text-secondary);
+            border: 1.5px solid var(--accent-light);
+        }
+
+        .game-btn-secondary:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .game-btn-success {
+            background: var(--success);
+            color: white;
+            box-shadow: 0 4px 20px var(--success-glow);
+        }
+
+        .game-btn-success:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Guesser View */
+        .guess-section {
+            margin-top: 16px;
+        }
+
+        .guess-input-wrapper {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .guess-input {
+            flex: 1;
+            padding: 14px 18px;
+            border-radius: 30px;
+            border: 1.5px solid var(--accent-light);
+            background: var(--bg-secondary);
+            font-family: 'Nunito', sans-serif;
+            font-size: 1rem;
+            color: var(--text-primary);
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .guess-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .guess-input::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .guess-history {
+            max-height: 120px;
+            overflow-y: auto;
+            margin-top: 12px;
+        }
+
+        .guess-item {
+            padding: 8px 12px;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .guess-item.incorrect {
+            border-left: 3px solid #e74c3c;
+        }
+
+        .guess-item.correct {
+            border-left: 3px solid var(--success);
+            background: rgba(74, 156, 109, 0.1);
+        }
+
+        .game-result {
+            text-align: center;
+            padding: 20px;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .game-result-icon {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 12px;
+            fill: var(--success);
+        }
+
+        .game-result h3 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.6rem;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .game-result p {
+            color: var(--text-secondary);
+            margin-bottom: 16px;
+        }
+
+        .waiting-partner {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-secondary);
+        }
+
+        .waiting-partner svg {
+            width: 48px;
+            height: 48px;
+            fill: var(--accent-light);
+            margin-bottom: 12px;
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+
+        .new-round-btn {
+            margin-top: 16px;
+        }
+
+        /* Live Connection Styles */
+        .connection-bar {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 20px var(--shadow);
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .connection-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+            transition: all 0.3s ease;
+        }
+
+        .status-dot.connected {
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success-glow);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .status-dot.connecting {
+            background: #f0ad4e;
+            animation: blink 1s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .partner-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .partner-indicator.online {
+            color: var(--success);
+        }
+
+        .partner-indicator svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
+        .connection-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .room-code-display {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 1.1rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            color: var(--accent);
+        }
+
+        .copy-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 4px;
+            color: var(--text-secondary);
+            transition: color 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            color: var(--accent);
+        }
+
+        .copy-btn svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        .connect-btn, .disconnect-btn {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 20px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .connect-btn {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+            color: white;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .connect-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px var(--accent-glow);
+        }
+
+        .disconnect-btn {
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            border: 1px solid var(--accent-light);
+        }
+
+        .disconnect-btn:hover {
+            background: var(--accent-light);
+            color: white;
+        }
+
+        /* Connection Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .modal-overlay.visible {
+            display: flex;
+        }
+
+        .modal-content {
+            background: var(--bg-primary);
+            border-radius: 24px;
+            padding: 32px;
+            max-width: 400px;
+            width: 100%;
+            box-shadow: 0 20px 60px var(--shadow-strong);
+            animation: slideUp 0.4s ease;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .modal-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.6rem;
+            text-align: center;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+        }
+
+        .modal-subtitle {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 24px;
+        }
+
+        .partner-select {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        .partner-option {
+            flex: 1;
+            padding: 16px;
+            border: 2px solid var(--accent-light);
+            border-radius: 16px;
+            background: transparent;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .partner-option:hover {
+            border-color: var(--accent);
+        }
+
+        .partner-option.selected {
+            border-color: var(--accent);
+            background: var(--accent);
+            color: white;
+        }
+
+        .partner-option svg {
+            width: 32px;
+            height: 32px;
+            fill: currentColor;
+            margin-bottom: 8px;
+        }
+
+        .partner-option span {
+            display: block;
+            font-weight: 600;
+        }
+
+        .modal-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .modal-tab {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .modal-tab.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .room-input {
+            width: 100%;
+            padding: 14px 16px;
+            border: 2px solid var(--accent-light);
+            border-radius: 12px;
+            background: var(--bg-secondary);
+            font-family: 'Courier New', monospace;
+            font-size: 1.2rem;
+            text-align: center;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+
+        .room-input::placeholder {
+            letter-spacing: 1px;
+            text-transform: none;
+        }
+
+        .room-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .generated-code {
+            text-align: center;
+            padding: 20px;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            margin-bottom: 16px;
+        }
+
+        .generated-code-label {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+        }
+
+        .generated-code-value {
+            font-family: 'Courier New', monospace;
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: 4px;
+            color: var(--accent);
+        }
+
+        .generated-code-hint {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .modal-btn-cancel {
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+        }
+
+        .modal-btn-confirm {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+            color: white;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .modal-btn-confirm:hover {
+            transform: translateY(-2px);
+        }
+
+        .modal-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Partner answer sync indicators */
+        .answer-input-wrapper .sync-status {
+            position: absolute;
+            top: 8px;
+            right: 12px;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .answer-input-wrapper .sync-status.typing {
+            color: var(--accent);
+        }
+
+        .answer-input-wrapper .sync-status svg {
+            width: 12px;
+            height: 12px;
+            fill: currentColor;
+        }
+
+        .partner-answer-preview {
+            margin-top: 8px;
+            padding: 10px 14px;
+            background: var(--bg-secondary);
+            border-radius: 10px;
+            border-left: 3px solid var(--accent-light);
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            font-style: italic;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .partner-answer-preview.has-content {
+            color: var(--text-primary);
+            font-style: normal;
+        }
+
+        .partner-answer-preview.hidden-answer {
+            background: linear-gradient(135deg, var(--bg-secondary), var(--accent-glow));
+            border-left-color: var(--accent);
+        }
+
+        .partner-answer-preview.hidden-answer::before {
+            content: '✨';
+            margin-right: 6px;
+        }
+
+        /* Turn indicator styles */
+        .turn-indicator {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 20px;
+            margin-bottom: 16px;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 4px 15px var(--shadow);
+            font-size: 0.95rem;
+            color: var(--text-primary);
+            animation: fadeIn 0.4s ease;
+        }
+
+        .turn-indicator.my-turn {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+            color: white;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .turn-indicator svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+
+        .generate-btn:disabled.waiting-turn {
+            opacity: 0.7;
+            cursor: not-allowed;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            box-shadow: none;
+        }
+
+        /* Reveal button styles */
+        .reveal-section {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            margin-top: 20px;
+            padding: 20px;
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .reveal-section.visible {
+            display: flex;
+        }
+
+        .reveal-status {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        .reveal-status.both-ready {
+            color: var(--success);
+            font-weight: 600;
+        }
+
+        .reveal-btn {
+            padding: 14px 32px;
+            background: linear-gradient(135deg, var(--success) 0%, #3d8b5f 100%);
+            border: none;
+            border-radius: 30px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 1rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px var(--success-glow);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .reveal-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px var(--success-glow);
+        }
+
+        .reveal-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .reveal-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: white;
+        }
+
+        .answer-locked-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-secondary);
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            opacity: 0.95;
+        }
+
+        .answer-locked-overlay svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        /* Answer input styling */
+        .answer-input.hidden-typing {
+            font-family: 'Arial', sans-serif;
+        }
+
+        .answer-input.hidden-typing::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 8px;
+            background: var(--success);
+            color: white;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-radius: 10px;
+            margin-left: 8px;
+        }
+
+        .live-badge::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: white;
+            border-radius: 50%;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        /* Question buttons */
+        .question-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .custom-question-btn {
+            padding: 16px 24px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent-light);
+            border-radius: 50px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--accent);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .custom-question-btn svg {
+            width: 18px;
+            height: 18px;
+            fill: currentColor;
+        }
+
+        .custom-question-btn:hover {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+            transform: translateY(-3px);
+        }
+
+        .custom-question-btn:hover svg {
+            fill: white;
+        }
+
+        /* Custom Question Modal */
+        .custom-question-input {
+            width: 100%;
+            min-height: 120px;
+            padding: 16px;
+            border: 2px solid var(--accent-light);
+            border-radius: 16px;
+            background: var(--bg-secondary);
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.2rem;
+            color: var(--text-primary);
+            resize: vertical;
+            transition: all 0.3s ease;
+        }
+
+        .custom-question-input::placeholder {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .custom-question-input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .mode-indicator {
+            text-align: center;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 16px;
+            padding: 8px 16px;
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .mode-indicator.ai-mode {
+            color: var(--accent);
+        }
+
+        .mode-indicator svg {
+            width: 14px;
+            height: 14px;
+            fill: currentColor;
+        }
+
+        /* Answer Section Styles */
+        .answer-section {
+            width: 100%;
+            max-width: 400px;
+            margin-top: 24px;
+            opacity: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: all 0.5s ease;
+        }
+
+        .answer-section.visible {
+            opacity: 1;
+            max-height: 600px;
+        }
+
+        .answer-section h3 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.2rem;
+            color: var(--text-primary);
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        .answer-inputs {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .answer-input-wrapper {
+            position: relative;
+        }
+
+        .answer-input-wrapper label {
+            display: block;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .answer-input-wrapper label svg {
+            width: 16px;
+            height: 16px;
+            fill: var(--accent);
+        }
+
+        .answer-input {
+            width: 100%;
+            min-height: 80px;
+            padding: 14px 16px;
+            border: 1.5px solid var(--accent-light);
+            border-radius: 16px;
+            background: var(--card-bg);
+            font-family: 'Nunito', sans-serif;
+            font-size: 16px;
+            color: var(--text-primary);
+            resize: vertical;
+            transition: all 0.3s ease;
+        }
+
+        .answer-input::placeholder {
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .answer-input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        .save-answer-btn {
+            margin-top: 8px;
+            padding: 12px 28px;
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+            border: none;
+            border-radius: 30px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px var(--accent-glow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .save-answer-btn svg {
+            width: 16px;
+            height: 16px;
+            fill: white;
+        }
+
+        .save-answer-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 25px var(--accent-glow);
+        }
+
+        .save-answer-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .saved-indicator {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            color: var(--accent);
+            font-size: 0.9rem;
+            margin-top: 12px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .saved-indicator.visible {
+            display: flex;
+        }
+
+        .saved-indicator svg {
+            width: 18px;
+            height: 18px;
+            fill: var(--accent);
+        }
+
+        /* History item with answers */
+        .history-item .answers-container {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid var(--accent-light);
+        }
+
+        .history-answer {
+            margin-top: 10px;
+            padding: 10px 14px;
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            font-family: 'Nunito', sans-serif;
+            font-size: 0.95rem;
+        }
+
+        .history-answer-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .history-answer-label svg {
+            width: 12px;
+            height: 12px;
+            fill: var(--accent);
+        }
+
+        .history-answer-text {
+            color: var(--text-primary);
+            line-height: 1.4;
+        }
+
+        .no-answers-yet {
+            font-style: italic;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-top: 8px;
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 50px;
+            padding-bottom: 20px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+        }
+
+        footer svg {
+            width: 14px;
+            height: 14px;
+            fill: var(--accent);
+            vertical-align: middle;
+            margin: 0 4px;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 30px 16px;
+            }
+
+            h1 {
+                font-size: 2.2rem;
+            }
+
+            .question-card {
+                padding: 30px 24px;
+                min-height: 240px;
+            }
+
+            .question-text {
+                font-size: 1.3rem;
+            }
+
+            .category-btn {
+                padding: 8px 14px;
+                font-size: 0.85rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="background-pattern" id="bgPattern"></div>
+
+    <div class="container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon">
+                    <svg viewBox="0 0 32 32">
+                        <path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/>
+                    </svg>
+                </div>
+            </div>
+            <h1>BetweenUs</h1>
+            <p class="tagline">Where hearts find their way back.</p>
+        </header>
+
+        <!-- Connection Bar -->
+        <div class="connection-bar" id="connectionBar">
+            <div class="connection-header">
+                <div class="connection-status">
+                    <div class="status-dot" id="statusDot"></div>
+                    <span id="statusText">Not connected</span>
+                </div>
+                <div id="partnerStatus" style="display: none;">
+                    <div class="partner-indicator" id="partnerIndicator">
+                        <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                        <span id="partnerStatusText">Partner offline</span>
+                    </div>
+                </div>
+                <div class="connection-actions" id="connectionActions">
+                    <button class="connect-btn" id="connectBtn">Connect Live</button>
+                </div>
+            </div>
+            <div id="roomInfo" style="display: none; margin-top: 12px;">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap;">
+                    <span style="font-size: 0.85rem; color: var(--text-secondary);">Room:</span>
+                    <div class="room-code-display">
+                        <span id="currentRoomCode">----</span>
+                        <button class="copy-btn" id="copyRoomBtn" title="Copy room code">
+                            <svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                        </button>
+                    </div>
+                    <button class="disconnect-btn" id="disconnectBtn">Disconnect</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="categories">
+            <button class="category-btn active" data-category="memories">Memories</button>
+            <button class="category-btn" data-category="dreams">Dreams</button>
+            <button class="category-btn" data-category="appreciation">Appreciation</button>
+            <button class="category-btn" data-category="intimacy">Intimacy</button>
+            <button class="category-btn" data-category="playful">Playful</button>
+            <button class="category-btn game-btn" data-category="game">
+                <svg viewBox="0 0 24 24" style="width: 14px; height: 14px; fill: currentColor; margin-right: 4px; vertical-align: middle;"><path d="M21.58 16.09l-1.09-7.66A3.996 3.996 0 0016.53 5H7.47a3.996 3.996 0 00-3.96 3.43l-1.09 7.66C2.2 17.63 3.39 19 4.94 19c.68 0 1.32-.27 1.8-.75L9 16h6l2.25 2.25c.48.48 1.13.75 1.8.75 1.56 0 2.75-1.37 2.53-2.91zM11 11H9v2H8v-2H6v-1h2V8h1v2h2v1zm4 1c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm2-3c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1z"/></svg>
+                Game
+            </button>
+        </div>
+
+        <div class="card-area">
+            <div class="question-card" id="questionCard">
+                <svg class="card-decoration top-left" viewBox="0 0 60 60" fill="currentColor">
+                    <path d="M0 0C30 0 60 30 60 60L50 60C50 35.1 29.9 15 5 15L5 25L0 20L0 0Z"/>
+                </svg>
+                <svg class="card-decoration bottom-right" viewBox="0 0 60 60" fill="currentColor">
+                    <path d="M0 0C30 0 60 30 60 60L50 60C50 35.1 29.9 15 5 15L5 25L0 20L0 0Z"/>
+                </svg>
+                <p class="question-text" id="questionText">
+                    <span class="placeholder-text">Choose a category and let the magic begin...</span>
+                </p>
+            </div>
+            <div class="turn-indicator" id="turnIndicator" style="display: none;">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                <span id="turnText">Your turn to draw a question!</span>
+            </div>
+            <div class="question-buttons">
+                <button class="generate-btn" id="generateBtn">Draw a Question</button>
+                <button class="custom-question-btn" id="customQuestionBtn">
+                    <svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                    Write Your Own
+                </button>
+            </div>
+
+            <div class="answer-section" id="answerSection">
+                <h3>Share Your Answers</h3>
+                <div class="answer-inputs">
+                    <div class="answer-input-wrapper" id="answer1Wrapper">
+                        <label>
+                            <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                            Partner 1
+                        </label>
+                        <textarea class="answer-input" id="answer1" placeholder="Write your answer here..."></textarea>
+                    </div>
+                    <div class="answer-input-wrapper" id="answer2Wrapper">
+                        <label>
+                            <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                            Partner 2
+                        </label>
+                        <textarea class="answer-input" id="answer2" placeholder="Write your answer here..."></textarea>
+                    </div>
+                </div>
+                <button class="save-answer-btn" id="submitAnswerBtn">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    Submit My Answer
+                </button>
+                <div class="reveal-section" id="revealSection">
+                    <div class="reveal-status" id="revealStatus">Waiting for both partners to submit...</div>
+                    <button class="reveal-btn" id="revealBtn" disabled>
+                        <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+                        Reveal Answers
+                    </button>
+                </div>
+                <button class="save-answer-btn" id="saveAnswerBtn" style="display: none;">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    Save to Journey
+                </button>
+                <div class="saved-indicator" id="savedIndicator">
+                    <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                    Answers saved to your journey
+                </div>
+            </div>
+        </div>
+
+        <!-- Drawing Game Section -->
+        <div class="game-section" id="gameSection">
+            <div class="game-card">
+                <!-- Drawer View -->
+                <div id="drawerView">
+                    <div class="game-header">
+                        <h3>🎨 Draw & Guess</h3>
+                        <p id="gameInstructions">Draw the word below for your partner to guess!</p>
+                    </div>
+
+                    <div class="game-word-display" id="wordDisplay">
+                        <div class="game-word-label">Your word to draw</div>
+                        <div class="game-word" id="gameWord">—</div>
+                    </div>
+
+                    <div class="canvas-tools" id="canvasTools">
+                        <button class="tool-btn active" data-tool="brush" title="Brush">
+                            <svg viewBox="0 0 24 24"><path d="M7 14c-1.66 0-3 1.34-3 3 0 1.31-1.16 2-2 2 .92 1.22 2.49 2 4 2 2.21 0 4-1.79 4-4 0-1.66-1.34-3-3-3zm13.71-9.37l-1.34-1.34a.996.996 0 00-1.41 0L9 12.25 11.75 15l8.96-8.96a.996.996 0 000-1.41z"/></svg>
+                        </button>
+                        <button class="tool-btn" data-tool="eraser" title="Eraser">
+                            <svg viewBox="0 0 24 24"><path d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.008 4.008 0 01-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0zm-1.41 1.42L6.24 13.57l4.24 4.24 8.59-8.59-4.24-4.24z"/></svg>
+                        </button>
+                        <button class="tool-btn" id="clearCanvasBtn" title="Clear">
+                            <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                        </button>
+                        <div style="width: 1px; height: 30px; background: var(--accent-light); margin: 0 4px;"></div>
+                        <button class="color-btn active" data-color="#4a3333" style="background: #4a3333;" title="Black"></button>
+                        <button class="color-btn" data-color="#c9656e" style="background: #c9656e;" title="Pink"></button>
+                        <button class="color-btn" data-color="#3498db" style="background: #3498db;" title="Blue"></button>
+                        <button class="color-btn" data-color="#27ae60" style="background: #27ae60;" title="Green"></button>
+                        <button class="color-btn" data-color="#f39c12" style="background: #f39c12;" title="Orange"></button>
+                        <div style="width: 1px; height: 30px; background: var(--accent-light); margin: 0 4px;"></div>
+                        <div class="brush-sizes">
+                            <button class="size-btn size-small" data-size="3" title="Small"></button>
+                            <button class="size-btn size-medium active" data-size="6" title="Medium"></button>
+                            <button class="size-btn size-large" data-size="12" title="Large"></button>
+                        </div>
+                    </div>
+
+                    <div class="canvas-container">
+                        <canvas id="drawingCanvas"></canvas>
+                    </div>
+
+                    <div class="guess-section" id="partnerGuesses">
+                        <p style="text-align: center; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 8px;">Partner's guesses:</p>
+                        <div class="guess-history" id="guessHistory"></div>
+                        <div class="game-actions" style="margin-top: 12px;">
+                            <button class="game-btn-action game-btn-success" id="markCorrectBtn" style="display: none;">
+                                <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                                Mark Correct!
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="game-actions" id="newWordActions" style="margin-top: 16px;">
+                        <button class="game-btn-action game-btn-primary" id="newWordBtn">
+                            <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                            New Word
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Guesser View -->
+                <div id="guesserView" style="display: none;">
+                    <div class="game-header">
+                        <h3>🤔 Guess the Drawing!</h3>
+                        <p>Your partner is drawing something. Can you guess what it is?</p>
+                    </div>
+
+                    <div class="canvas-container">
+                        <canvas id="viewingCanvas"></canvas>
+                    </div>
+
+                    <div class="guess-section">
+                        <div class="guess-input-wrapper">
+                            <input type="text" class="guess-input" id="guessInput" placeholder="Type your guess..." maxlength="50">
+                            <button class="game-btn-action game-btn-primary" id="submitGuessBtn">
+                                <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                            </button>
+                        </div>
+                        <div class="guess-history" id="myGuessHistory"></div>
+                    </div>
+                </div>
+
+                <!-- Game Result View -->
+                <div id="gameResultView" style="display: none;">
+                    <div class="game-result">
+                        <svg class="game-result-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                        <h3 id="resultTitle">Correct!</h3>
+                        <p id="resultMessage">The word was: <strong id="resultWord"></strong></p>
+                        <button class="game-btn-action game-btn-primary new-round-btn" id="newRoundBtn">
+                            <svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.958 7.958 0 0012 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0112 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+                            Play Again
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Waiting for Partner View -->
+                <div id="waitingView" style="display: none;">
+                    <div class="waiting-partner">
+                        <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                        <h3 style="font-family: 'Cormorant Garamond', serif; font-size: 1.3rem; color: var(--text-primary); margin-bottom: 8px;">Waiting for Partner</h3>
+                        <p>Connect with your partner to play the drawing game together!</p>
+                        <button class="game-btn-action game-btn-secondary" id="soloPlayBtn" style="margin-top: 16px;">
+                            Play Solo (Practice)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <section class="history-section">
+            <div class="history-header">
+                <h2>Your Journey</h2>
+                <div class="history-line"></div>
+                <button class="download-pdf-btn" id="downloadPdfBtn" title="Download as PDF">
+                    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 2l5 5h-5V4zm-1 14h-2v-4H8l4-4 4 4h-2v4z"/></svg>
+                    Download PDF
+                </button>
+            </div>
+            <div class="history-list" id="historyList">
+                <p class="empty-history">Your questions will appear here as you explore together</p>
+            </div>
+        </section>
+
+        <footer>
+            Made with <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg> for lovers everywhere
+        </footer>
+    </div>
+
+    <!-- Connection Modal -->
+    <div class="modal-overlay" id="connectionModal">
+        <div class="modal-content">
+            <h2 class="modal-title">Connect With Your Partner</h2>
+            <p class="modal-subtitle">Share questions and answers in real-time</p>
+
+            <p style="text-align: center; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 16px;">Enter your name and select your role</p>
+
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 8px;">Your Name</label>
+                <input type="text" class="room-input" id="nameInput" placeholder="Enter your name..." maxlength="20" style="text-transform: none; letter-spacing: normal; font-family: 'Nunito', sans-serif; font-size: 1rem;">
+            </div>
+
+            <p style="text-align: center; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 12px;">Who are you?</p>
+            <div class="partner-select">
+                <button class="partner-option selected" data-partner="1">
+                    <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                    <span>Partner 1</span>
+                </button>
+                <button class="partner-option" data-partner="2">
+                    <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                    <span>Partner 2</span>
+                </button>
+            </div>
+
+            <div class="modal-tabs">
+                <button class="modal-tab active" data-tab="create">Create Room</button>
+                <button class="modal-tab" data-tab="join">Join Room</button>
+            </div>
+
+            <div class="tab-content active" id="createTab">
+                <div class="generated-code">
+                    <div class="generated-code-label">Your room code</div>
+                    <div class="generated-code-value" id="generatedCode">----</div>
+                    <div class="generated-code-hint">Share this code with your partner</div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="joinTab">
+                <input type="text" class="room-input" id="roomCodeInput" placeholder="Enter room code" maxlength="6">
+            </div>
+
+            <div class="modal-actions">
+                <button class="modal-btn modal-btn-cancel" id="modalCancel">Cancel</button>
+                <button class="modal-btn modal-btn-confirm" id="modalConfirm">Connect</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Question Modal -->
+    <div class="modal-overlay" id="customQuestionModal">
+        <div class="modal-content">
+            <h2 class="modal-title">Write Your Own Question</h2>
+            <p class="modal-subtitle">Create a personal question for you and your partner</p>
+
+            <textarea class="custom-question-input" id="customQuestionInput" placeholder="What's something you've always wanted to ask your partner..."></textarea>
+
+            <div class="modal-actions">
+                <button class="modal-btn modal-btn-cancel" id="customModalCancel">Cancel</button>
+                <button class="modal-btn modal-btn-confirm" id="customModalConfirm">Ask This Question</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Dark mode detection
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
+            if (event.matches) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+        });
+
+        // Generate floating hearts background
+        function createFloatingHearts() {
+            const bgPattern = document.getElementById('bgPattern');
+            const heartSVG = `<svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z" fill="currentColor"/></svg>`;
+
+            for (let i = 0; i < 12; i++) {
+                const heart = document.createElement('div');
+                heart.className = 'floating-heart';
+                heart.innerHTML = heartSVG;
+                heart.style.left = Math.random() * 100 + '%';
+                heart.style.top = Math.random() * 100 + '%';
+                heart.style.width = (20 + Math.random() * 40) + 'px';
+                heart.style.animationDelay = (Math.random() * 10) + 's';
+                heart.style.animationDuration = (15 + Math.random() * 10) + 's';
+                bgPattern.appendChild(heart);
+            }
+        }
+        createFloatingHearts();
+
+        // =====================
+        // MQTT Live Connection
+        // =====================
+        let mqttClient = null;
+        let roomCode = null;
+        let myPartner = '1';
+        let myName = '';
+        let partnerName = '';
+        let partnerOnline = false;
+        let partnerHeartbeatTimeout = null;
+
+        // Turn-based question drawing
+        let currentTurn = '1'; // Who can draw the next question
+        let questionCount = 0; // Track number of questions for turn alternation
+
+        // Hidden answers state
+        let myAnswerSubmitted = false;
+        let partnerAnswerSubmitted = false;
+        let partnerHiddenAnswer = '';
+        let answersRevealed = false;
+
+        const MQTT_BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+        const TOPIC_PREFIX = 'betweenus/room/';
+
+        function generateRoomCode() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return code;
+        }
+
+        function generateClientId() {
+            return 'betweenus_' + Math.random().toString(16).substring(2, 10);
+        }
+
+        function updateConnectionUI(status, message) {
+            const statusDot = document.getElementById('statusDot');
+            const statusText = document.getElementById('statusText');
+            const partnerStatus = document.getElementById('partnerStatus');
+            const roomInfo = document.getElementById('roomInfo');
+            const connectBtn = document.getElementById('connectBtn');
+            const currentRoomCode = document.getElementById('currentRoomCode');
+
+            statusDot.className = 'status-dot';
+
+            if (status === 'connected') {
+                statusDot.classList.add('connected');
+                statusText.textContent = myName ? `Connected as ${myName}` : 'Connected';
+                partnerStatus.style.display = 'block';
+                roomInfo.style.display = 'block';
+                connectBtn.style.display = 'none';
+                currentRoomCode.textContent = roomCode;
+            } else if (status === 'connecting') {
+                statusDot.classList.add('connecting');
+                statusText.textContent = message || 'Connecting...';
+            } else {
+                statusText.textContent = message || 'Not connected';
+                partnerStatus.style.display = 'none';
+                roomInfo.style.display = 'none';
+                connectBtn.style.display = 'inline-flex';
+            }
+        }
+
+        function updatePartnerUI(online) {
+            const partnerIndicator = document.getElementById('partnerIndicator');
+            const partnerStatusText = document.getElementById('partnerStatusText');
+            const displayName = partnerName || 'Partner';
+
+            if (online) {
+                partnerIndicator.classList.add('online');
+                partnerStatusText.textContent = displayName + ' online';
+            } else {
+                partnerIndicator.classList.remove('online');
+                partnerStatusText.textContent = displayName + ' offline';
+            }
+            partnerOnline = online;
+            updateTurnUI();
+        }
+
+        function updatePartnerNameUI() {
+            // Update answer section labels
+            const answer1Label = document.querySelector('#answer1Wrapper label');
+            const answer2Label = document.querySelector('#answer2Wrapper label');
+
+            if (answer1Label && answer2Label) {
+                const myLabel = myPartner === '1' ? answer1Label : answer2Label;
+                const partnerLabel = myPartner === '1' ? answer2Label : answer1Label;
+
+                myLabel.innerHTML = `
+                    <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                    ${myName || 'You'}
+                `;
+                partnerLabel.innerHTML = `
+                    <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                    ${partnerName || 'Partner'}
+                `;
+            }
+        }
+
+        function updateTurnUI() {
+            const turnIndicator = document.getElementById('turnIndicator');
+            const turnText = document.getElementById('turnText');
+            const generateBtn = document.getElementById('generateBtn');
+            const customQuestionBtn = document.getElementById('customQuestionBtn');
+
+            // Only show turn indicator when connected
+            if (!mqttClient || !mqttClient.connected) {
+                turnIndicator.style.display = 'none';
+                generateBtn.disabled = false;
+                generateBtn.classList.remove('waiting-turn');
+                customQuestionBtn.style.display = '';
+                return;
+            }
+
+            turnIndicator.style.display = 'flex';
+            const isMyTurn = currentTurn === myPartner;
+
+            if (isMyTurn) {
+                turnIndicator.classList.add('my-turn');
+                turnText.textContent = "Your turn to draw a question!";
+                generateBtn.disabled = false;
+                generateBtn.classList.remove('waiting-turn');
+                generateBtn.textContent = 'Draw a Question';
+                customQuestionBtn.style.display = '';
+            } else {
+                turnIndicator.classList.remove('my-turn');
+                turnText.textContent = "Partner's turn to draw...";
+                generateBtn.disabled = true;
+                generateBtn.classList.add('waiting-turn');
+                generateBtn.textContent = "Waiting for partner...";
+                customQuestionBtn.style.display = 'none';
+            }
+        }
+
+        function updateAnswerUI() {
+            const answer1Wrapper = document.getElementById('answer1Wrapper');
+            const answer2Wrapper = document.getElementById('answer2Wrapper');
+            const answer1El = document.getElementById('answer1');
+            const answer2El = document.getElementById('answer2');
+            const submitBtn = document.getElementById('submitAnswerBtn');
+            const revealSection = document.getElementById('revealSection');
+            const revealStatus = document.getElementById('revealStatus');
+            const revealBtnEl = document.getElementById('revealBtn');
+            const saveBtnEl = document.getElementById('saveAnswerBtn');
+
+            if (!answer1Wrapper || !answer2Wrapper) return;
+
+            // Only lock partner's answer field when connected
+            const isConnected = mqttClient && mqttClient.connected;
+
+            if (isConnected) {
+                // Show submit button, hide save button initially
+                submitBtn.style.display = 'flex';
+                if (!answersRevealed) {
+                    saveBtnEl.style.display = 'none';
+                }
+
+                // Hide the partner's input field and show locked state
+                const myInput = myPartner === '1' ? answer1El : answer2El;
+                const partnerInput = myPartner === '1' ? answer2El : answer1El;
+                const myWrapper = myPartner === '1' ? answer1Wrapper : answer2Wrapper;
+                const partnerWrapper = myPartner === '1' ? answer2Wrapper : answer1Wrapper;
+
+                // Ensure my input is enabled and add hidden-typing class before submission
+                myInput.disabled = myAnswerSubmitted;
+                if (!myAnswerSubmitted && !answersRevealed) {
+                    myInput.classList.add('hidden-typing');
+                } else {
+                    myInput.classList.remove('hidden-typing');
+                }
+
+                // Lock partner's input - show overlay
+                if (!answersRevealed) {
+                    let overlay = partnerWrapper.querySelector('.answer-locked-overlay');
+                    if (!overlay) {
+                        overlay = document.createElement('div');
+                        overlay.className = 'answer-locked-overlay';
+                        overlay.innerHTML = `
+                            <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+                            <span>${partnerAnswerSubmitted ? 'Answer submitted - hidden until reveal' : 'Waiting for partner...'}</span>
+                        `;
+                        partnerWrapper.style.position = 'relative';
+                        partnerWrapper.appendChild(overlay);
+                    } else {
+                        overlay.querySelector('span').textContent = partnerAnswerSubmitted ? 'Answer submitted - hidden until reveal' : 'Waiting for partner...';
+                    }
+                    partnerInput.style.visibility = 'hidden';
+                } else {
+                    // Answers revealed - remove overlay and show partner's answer
+                    const overlay = partnerWrapper.querySelector('.answer-locked-overlay');
+                    if (overlay) overlay.remove();
+                    partnerInput.style.visibility = 'visible';
+                    partnerInput.value = partnerHiddenAnswer;
+                    partnerInput.disabled = true;
+                }
+
+                // Update submit button
+                if (myAnswerSubmitted) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = `
+                        <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                        Answer Submitted
+                    `;
+                }
+
+                // Show reveal section after submitting
+                if (myAnswerSubmitted || partnerAnswerSubmitted) {
+                    revealSection.classList.add('visible');
+
+                    if (myAnswerSubmitted && partnerAnswerSubmitted) {
+                        revealStatus.textContent = '✨ Both answers are in! Ready to reveal!';
+                        revealStatus.classList.add('both-ready');
+                        revealBtnEl.disabled = false;
+                    } else if (myAnswerSubmitted) {
+                        revealStatus.textContent = 'Your answer is submitted. Waiting for partner...';
+                        revealStatus.classList.remove('both-ready');
+                        revealBtnEl.disabled = true;
+                    } else {
+                        revealStatus.textContent = 'Partner has submitted. Your turn!';
+                        revealStatus.classList.remove('both-ready');
+                        revealBtnEl.disabled = true;
+                    }
+                }
+
+                // Show save button after reveal
+                if (answersRevealed) {
+                    revealSection.classList.remove('visible');
+                    saveBtnEl.style.display = 'flex';
+                }
+            } else {
+                // Not connected - normal behavior (both fields visible)
+                const overlay1 = answer1Wrapper.querySelector('.answer-locked-overlay');
+                const overlay2 = answer2Wrapper.querySelector('.answer-locked-overlay');
+                if (overlay1) overlay1.remove();
+                if (overlay2) overlay2.remove();
+                answer1El.style.visibility = 'visible';
+                answer2El.style.visibility = 'visible';
+                answer1El.disabled = false;
+                answer2El.disabled = false;
+                answer1El.classList.remove('hidden-typing');
+                answer2El.classList.remove('hidden-typing');
+                revealSection.classList.remove('visible');
+                saveBtnEl.style.display = 'flex';
+                submitBtn.style.display = 'none';
+            }
+        }
+
+        function connectToRoom(code, partner, name) {
+            roomCode = code.toUpperCase();
+            myPartner = partner;
+            myName = name || '';
+            partnerName = ''; // Reset partner name until we receive it
+
+            // Initialize turn - Partner 1 goes first
+            currentTurn = '1';
+
+            // Reset answer state
+            resetAnswerState();
+
+            // Update UI with names
+            updatePartnerNameUI();
+
+            updateConnectionUI('connecting', 'Connecting...');
+
+            try {
+                mqttClient = mqtt.connect(MQTT_BROKER, {
+                    clientId: generateClientId(),
+                    clean: true,
+                    connectTimeout: 10000,
+                    reconnectPeriod: 3000
+                });
+
+                mqttClient.on('connect', () => {
+                    console.log('MQTT connected to room:', roomCode);
+                    updateConnectionUI('connected');
+
+                    // Subscribe to room topics
+                    const roomTopic = TOPIC_PREFIX + roomCode + '/#';
+                    mqttClient.subscribe(roomTopic, (err) => {
+                        if (!err) {
+                            // Announce presence
+                            sendPresence();
+                            // Update turn UI
+                            updateTurnUI();
+                            // Update answer UI for connected mode
+                            updateAnswerUI();
+                            // Start heartbeat
+                            setInterval(() => {
+                                if (mqttClient && mqttClient.connected) {
+                                    sendPresence();
+                                }
+                            }, 5000);
+                        }
+                    });
+                });
+
+                mqttClient.on('message', (topic, message) => {
+                    handleMessage(topic, message.toString());
+                });
+
+                mqttClient.on('error', (err) => {
+                    console.error('MQTT error:', err);
+                    updateConnectionUI('disconnected', 'Connection error');
+                });
+
+                mqttClient.on('close', () => {
+                    console.log('MQTT disconnected');
+                    updateConnectionUI('disconnected', 'Disconnected');
+                    updatePartnerUI(false);
+                });
+
+            } catch (err) {
+                console.error('Failed to connect:', err);
+                updateConnectionUI('disconnected', 'Failed to connect');
+            }
+        }
+
+        function disconnect() {
+            if (mqttClient) {
+                mqttClient.end();
+                mqttClient = null;
+            }
+            roomCode = null;
+            myName = '';
+            partnerName = '';
+            updateConnectionUI('disconnected');
+            updatePartnerUI(false);
+            updateTurnUI();
+            resetAnswerState();
+            updateAnswerUI();
+
+            // Reset answer labels to default
+            const answer1Label = document.querySelector('#answer1Wrapper label');
+            const answer2Label = document.querySelector('#answer2Wrapper label');
+            if (answer1Label) {
+                answer1Label.innerHTML = `
+                    <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                    Partner 1
+                `;
+            }
+            if (answer2Label) {
+                answer2Label.innerHTML = `
+                    <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                    Partner 2
+                `;
+            }
+        }
+
+        function sendPresence() {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/presence/' + myPartner;
+            mqttClient.publish(topic, JSON.stringify({ partner: myPartner, name: myName, online: true, timestamp: Date.now() }));
+        }
+
+        function sendQuestion(question, category) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/question';
+            mqttClient.publish(topic, JSON.stringify({ question, category, sender: myPartner, timestamp: Date.now() }));
+        }
+
+        function sendAnswer(answerText) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/answer/' + myPartner;
+            mqttClient.publish(topic, JSON.stringify({ answer: answerText, partner: myPartner, timestamp: Date.now() }));
+        }
+
+        function sendAnswerSubmission(answerText) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/submit/' + myPartner;
+            mqttClient.publish(topic, JSON.stringify({ answer: answerText, partner: myPartner, submitted: true, timestamp: Date.now() }));
+        }
+
+        function sendTurnUpdate(newTurn) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/turn';
+            mqttClient.publish(topic, JSON.stringify({ turn: newTurn, sender: myPartner, timestamp: Date.now() }));
+        }
+
+        function sendRevealRequest() {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/reveal';
+            mqttClient.publish(topic, JSON.stringify({ reveal: true, sender: myPartner, timestamp: Date.now() }));
+        }
+
+        function sendTyping(isTyping) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/typing/' + myPartner;
+            mqttClient.publish(topic, JSON.stringify({ typing: isTyping, partner: myPartner }));
+        }
+
+        function handleMessage(topic, messageStr) {
+            try {
+                const data = JSON.parse(messageStr);
+                const topicParts = topic.split('/');
+                const messageType = topicParts[3];
+
+                // Ignore own messages for some types
+                if (messageType === 'presence') {
+                    const senderPartner = topicParts[4];
+                    if (senderPartner !== myPartner) {
+                        // Update partner name if provided
+                        if (data.name) {
+                            partnerName = data.name;
+                            updatePartnerNameUI();
+                        }
+                        updatePartnerUI(true);
+                        // Reset timeout
+                        clearTimeout(partnerHeartbeatTimeout);
+                        partnerHeartbeatTimeout = setTimeout(() => {
+                            updatePartnerUI(false);
+                        }, 15000);
+                    }
+                } else if (messageType === 'question') {
+                    // Question drawn - update turn and display
+                    if (data.sender !== myPartner) {
+                        displayReceivedQuestion(data.question, data.category);
+                    }
+                    // Switch turns after question is drawn
+                    currentTurn = data.sender === '1' ? '2' : '1';
+                    updateTurnUI();
+                } else if (messageType === 'turn') {
+                    // Turn update received
+                    currentTurn = data.turn;
+                    updateTurnUI();
+                } else if (messageType === 'submit') {
+                    const senderPartner = topicParts[4];
+                    if (senderPartner !== myPartner) {
+                        // Partner submitted their answer (hidden)
+                        partnerAnswerSubmitted = true;
+                        partnerHiddenAnswer = data.answer;
+                        updateAnswerUI();
+                    }
+                } else if (messageType === 'reveal') {
+                    // Reveal request received - show answers
+                    answersRevealed = true;
+                    updateAnswerUI();
+                } else if (messageType === 'answer') {
+                    // Legacy: Real-time answer sync (now hidden)
+                    const senderPartner = topicParts[4];
+                    if (senderPartner !== myPartner) {
+                        // Store but don't display yet
+                        partnerHiddenAnswer = data.answer;
+                    }
+                } else if (messageType === 'typing') {
+                    const senderPartner = topicParts[4];
+                    if (senderPartner !== myPartner) {
+                        showPartnerTyping(senderPartner, data.typing);
+                    }
+                }
+            } catch (e) {
+                console.error('Error parsing message:', e);
+            }
+        }
+
+        function displayReceivedQuestion(question, category) {
+            // Update category button
+            categoryBtns.forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.category === category) {
+                    btn.classList.add('active');
+                    currentCategory = category;
+                }
+            });
+
+            // Display question
+            questionText.textContent = question;
+            currentQuestion = { question, category };
+
+            // Reset answer state for new question
+            resetAnswerState();
+
+            // Show answer section
+            answerSection.classList.add('visible');
+            answer1Input.value = '';
+            answer2Input.value = '';
+            savedIndicator.classList.remove('visible');
+
+            const saveBtn = document.getElementById('saveAnswerBtn');
+            saveBtn.disabled = false;
+            saveBtn.style.display = 'none';
+
+            const submitBtn = document.getElementById('submitAnswerBtn');
+            submitBtn.disabled = false;
+            submitBtn.style.display = 'flex';
+            submitBtn.innerHTML = `
+                <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                Submit My Answer
+            `;
+
+            updateAnswerUI();
+
+            generateBtn.textContent = 'Draw Another';
+        }
+
+        function resetAnswerState() {
+            myAnswerSubmitted = false;
+            partnerAnswerSubmitted = false;
+            partnerHiddenAnswer = '';
+            answersRevealed = false;
+
+            // Clear any overlays
+            const overlays = document.querySelectorAll('.answer-locked-overlay');
+            overlays.forEach(o => o.remove());
+
+            const revealSection = document.getElementById('revealSection');
+            revealSection.classList.remove('visible');
+        }
+
+        function displayPartnerAnswer(partner, answerText) {
+            // Now we just store the answer but don't display it
+            // The answer will be revealed after both partners submit
+            if (partner !== myPartner) {
+                partnerHiddenAnswer = answerText;
+                // Don't update UI - answers are hidden until reveal
+            }
+        }
+
+        function showPartnerTyping(partner, isTyping) {
+            // With hidden answers, we can just show a subtle "composing" indicator
+            // without showing real-time text - keeps the mystery!
+            if (partner === myPartner) return;
+
+            // We could optionally show a typing indicator on the locked overlay
+            // For now, we just track that partner is actively typing
+            // This could trigger a subtle animation on the lock icon
+        }
+
+        // Modal handling
+        const connectionModal = document.getElementById('connectionModal');
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const modalCancel = document.getElementById('modalCancel');
+        const modalConfirm = document.getElementById('modalConfirm');
+        const generatedCodeEl = document.getElementById('generatedCode');
+        const roomCodeInput = document.getElementById('roomCodeInput');
+        const modalTabs = document.querySelectorAll('.modal-tab');
+        const partnerOptions = document.querySelectorAll('.partner-option');
+        const copyRoomBtn = document.getElementById('copyRoomBtn');
+
+        let selectedTab = 'create';
+        let selectedPartner = '1';
+
+        connectBtn.addEventListener('click', () => {
+            generatedCodeEl.textContent = generateRoomCode();
+            document.getElementById('nameInput').value = '';
+            connectionModal.classList.add('visible');
+            setTimeout(() => document.getElementById('nameInput').focus(), 100);
+        });
+
+        modalCancel.addEventListener('click', () => {
+            connectionModal.classList.remove('visible');
+        });
+
+        connectionModal.addEventListener('click', (e) => {
+            if (e.target === connectionModal) {
+                connectionModal.classList.remove('visible');
+            }
+        });
+
+        modalTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                modalTabs.forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                selectedTab = tab.dataset.tab;
+
+                document.getElementById('createTab').classList.toggle('active', selectedTab === 'create');
+                document.getElementById('joinTab').classList.toggle('active', selectedTab === 'join');
+            });
+        });
+
+        partnerOptions.forEach(option => {
+            option.addEventListener('click', () => {
+                partnerOptions.forEach(o => o.classList.remove('selected'));
+                option.classList.add('selected');
+                selectedPartner = option.dataset.partner;
+            });
+        });
+
+        modalConfirm.addEventListener('click', () => {
+            const code = selectedTab === 'create' ? generatedCodeEl.textContent : roomCodeInput.value.toUpperCase();
+            const nameInputEl = document.getElementById('nameInput');
+            const name = nameInputEl.value.trim();
+
+            // Validate name
+            if (!name) {
+                nameInputEl.style.borderColor = 'red';
+                nameInputEl.focus();
+                setTimeout(() => {
+                    nameInputEl.style.borderColor = '';
+                }, 2000);
+                return;
+            }
+
+            if (!code || code.length < 4) {
+                roomCodeInput.style.borderColor = 'red';
+                return;
+            }
+
+            connectionModal.classList.remove('visible');
+            connectToRoom(code, selectedPartner, name);
+        });
+
+        disconnectBtn.addEventListener('click', () => {
+            disconnect();
+        });
+
+        copyRoomBtn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(roomCode);
+                copyRoomBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
+                setTimeout(() => {
+                    copyRoomBtn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>';
+                }, 2000);
+            } catch (err) {
+                console.error('Failed to copy:', err);
+            }
+        });
+
+        // State
+        let currentCategory = 'memories';
+        let isLoading = false;
+        const questionHistory = [];
+        const usedQuestions = new Set();
+
+        // Check if Poe API is available
+        const hasPoeAPI = typeof window.Poe !== 'undefined' && window.Poe.sendUserMessage;
+
+        // Preset questions for standalone mode
+        const presetQuestions = {
+            memories: [
+                "What's a small moment from our early days together that you still think about?",
+                "Which of our adventures together would you want to relive exactly as it happened?",
+                "What's a memory of us that always makes you smile when you think of it?",
+                "When did you first realize this relationship was something special?",
+                "What's your favorite lazy day memory we've shared together?",
+                "Is there a song that instantly takes you back to a specific moment with us?",
+                "What's the funniest misunderstanding we've had that you can laugh about now?",
+                "Which holiday or celebration together stands out the most in your mind?",
+                "What's a challenge we faced together that made us stronger?",
+                "What's the most spontaneous thing we've ever done together?",
+                "Do you remember what you were thinking during our first kiss?",
+                "What's a tradition we've created together that you treasure?",
+                "Which trip or getaway together holds the best memories for you?",
+                "What's something I did early in our relationship that surprised you?",
+                "What moment made you feel most connected to me?"
+            ],
+            dreams: [
+                "If we could live anywhere in the world for a year, where would you choose?",
+                "What's a skill or hobby you'd love for us to learn together?",
+                "Where do you see us in ten years, and what does that life look like?",
+                "What's an adventure you've always dreamed of having with me?",
+                "If money wasn't a factor, what would our dream home look like?",
+                "What's something on your bucket list that you want us to do together?",
+                "How do you imagine our ideal retirement years?",
+                "What kind of legacy do you hope we create together?",
+                "Is there a cause or project you'd love for us to support together?",
+                "What's a tradition you want us to start for the future?",
+                "If we could take a sabbatical together, how would we spend it?",
+                "What's one thing about our future that excites you the most?",
+                "What experience do you think would bring us even closer?",
+                "What's a goal you have that you'd like my support with?",
+                "How do you envision us growing old together?"
+            ],
+            appreciation: [
+                "What's something I do that makes you feel truly loved?",
+                "What quality in me are you most grateful for?",
+                "When do you feel most appreciated by me?",
+                "What's something I've taught you or helped you see differently?",
+                "How have I helped you grow as a person?",
+                "What's a sacrifice I've made for us that you really noticed?",
+                "What do you admire most about how I handle difficult situations?",
+                "What's something small I do regularly that means a lot to you?",
+                "How do I make you feel safe and supported?",
+                "What strength do you see in me that I might not see in myself?",
+                "What's your favorite way that I show you love?",
+                "When have you felt most proud to be with me?",
+                "What's something about our relationship that you're grateful for?",
+                "How have I surprised you in a good way over time?",
+                "What makes you feel like we're a great team?"
+            ],
+            intimacy: [
+                "What makes you feel emotionally closest to me?",
+                "Is there something you've been wanting to share but haven't found the right moment?",
+                "What does feeling truly understood by me mean to you?",
+                "When do you feel most vulnerable with me, and is that okay?",
+                "What's something about yourself you've only shared with me?",
+                "How can I better support you when you're going through hard times?",
+                "What does trust mean to you in our relationship?",
+                "Is there a fear or insecurity you'd like me to understand better?",
+                "What moments make you feel the deepest connection with me?",
+                "How do you like to be comforted when you're upset?",
+                "What does it feel like when we're completely in sync?",
+                "Is there something you need from me that you haven't asked for?",
+                "What part of your inner world would you like me to know better?",
+                "When do you feel most seen and accepted by me?",
+                "What's a dream or hope you hold close that you'd like to share?"
+            ],
+            playful: [
+                "If we were characters in a movie, what genre would it be?",
+                "What's the most ridiculous thing you love about me?",
+                "If we had a couples' superpower, what would it be?",
+                "What would our celebrity couple name be?",
+                "If we opened a business together, what would we sell?",
+                "What's the silliest argument we've ever had?",
+                "If you could swap lives with me for a day, what would you do first?",
+                "What's an embarrassing moment of mine that still makes you laugh?",
+                "If we were stranded on a desert island, what three things would you want?",
+                "What's a weird habit of mine that you secretly find endearing?",
+                "If we had a theme song, what would it be?",
+                "What animal duo best represents us?",
+                "If you could prank me without consequences, what would you do?",
+                "What's the most random thing that makes you think of me?",
+                "If we could time travel together, where and when would we go?"
+            ]
+        };
+
+        const categoryPrompts = {
+            memories: "Generate a romantic, thoughtful question for couples about their shared memories, past experiences together, or meaningful moments in their relationship. The question should help them reminisce and reconnect over their history.",
+            dreams: "Generate a romantic, inspiring question for couples about their future dreams, goals, aspirations, or things they want to experience together. The question should spark conversation about their shared future.",
+            appreciation: "Generate a heartfelt question for couples that helps them express gratitude, appreciation, or admiration for each other. The question should deepen their recognition of each other's positive qualities.",
+            intimacy: "Generate a tender, meaningful question for couples about emotional intimacy, vulnerability, trust, or deepening their emotional connection. Keep it tasteful but meaningful for building closeness.",
+            playful: "Generate a fun, lighthearted question for couples that sparks laughter, playfulness, or brings out their silly side together. The question should be romantic but also fun and engaging."
+        };
+
+        const categoryLabels = {
+            memories: 'Memories',
+            dreams: 'Dreams',
+            appreciation: 'Appreciation',
+            intimacy: 'Intimacy',
+            playful: 'Playful',
+            game: 'Game'
+        };
+
+        // Get a random preset question
+        function getRandomPresetQuestion(category) {
+            const questions = presetQuestions[category];
+            const availableQuestions = questions.filter(q => !usedQuestions.has(q));
+
+            // If all questions used, reset
+            if (availableQuestions.length === 0) {
+                questions.forEach(q => usedQuestions.delete(q));
+                return questions[Math.floor(Math.random() * questions.length)];
+            }
+
+            const question = availableQuestions[Math.floor(Math.random() * availableQuestions.length)];
+            usedQuestions.add(question);
+            return question;
+        }
+
+        // Elements
+        const categoryBtns = document.querySelectorAll('.category-btn');
+        const questionText = document.getElementById('questionText');
+        const generateBtn = document.getElementById('generateBtn');
+        const customQuestionBtn = document.getElementById('customQuestionBtn');
+        const historyList = document.getElementById('historyList');
+        const answerSection = document.getElementById('answerSection');
+        const answer1Input = document.getElementById('answer1');
+        const answer2Input = document.getElementById('answer2');
+        const saveAnswerBtn = document.getElementById('saveAnswerBtn');
+        const savedIndicator = document.getElementById('savedIndicator');
+        const submitAnswerBtn = document.getElementById('submitAnswerBtn');
+        const revealBtn = document.getElementById('revealBtn');
+
+        // Custom question modal elements
+        const customQuestionModal = document.getElementById('customQuestionModal');
+        const customQuestionInput = document.getElementById('customQuestionInput');
+        const customModalCancel = document.getElementById('customModalCancel');
+        const customModalConfirm = document.getElementById('customModalConfirm');
+
+        let currentQuestion = null;
+        let typingTimeout = null;
+
+        // Category selection
+        categoryBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                categoryBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentCategory = btn.dataset.category;
+            });
+        });
+
+        // Custom question modal handlers
+        customQuestionBtn.addEventListener('click', () => {
+            customQuestionInput.value = '';
+            customQuestionModal.classList.add('visible');
+            setTimeout(() => customQuestionInput.focus(), 100);
+        });
+
+        customModalCancel.addEventListener('click', () => {
+            customQuestionModal.classList.remove('visible');
+        });
+
+        customQuestionModal.addEventListener('click', (e) => {
+            if (e.target === customQuestionModal) {
+                customQuestionModal.classList.remove('visible');
+            }
+        });
+
+        customModalConfirm.addEventListener('click', () => {
+            // Check if it's my turn when connected
+            if (mqttClient && mqttClient.connected && currentTurn !== myPartner) {
+                customQuestionModal.classList.remove('visible');
+                return; // Not my turn
+            }
+
+            const question = customQuestionInput.value.trim();
+            if (!question) {
+                customQuestionInput.style.borderColor = 'red';
+                return;
+            }
+
+            customQuestionModal.classList.remove('visible');
+            displayQuestion(question, 'custom');
+        });
+
+        // Display a question (used by both preset and custom)
+        function displayQuestion(question, category) {
+            questionText.textContent = question;
+            currentQuestion = { question, category: category === 'custom' ? currentCategory : category };
+
+            // Send question to partner if connected (this will also trigger turn switch)
+            sendQuestion(question, currentQuestion.category);
+
+            // Switch turns locally as well
+            if (mqttClient && mqttClient.connected) {
+                currentTurn = myPartner === '1' ? '2' : '1';
+                updateTurnUI();
+            }
+
+            // Reset answer state for new question
+            resetAnswerState();
+
+            // Show answer section
+            answerSection.classList.add('visible');
+            answer1Input.value = '';
+            answer2Input.value = '';
+            savedIndicator.classList.remove('visible');
+
+            const saveBtn = document.getElementById('saveAnswerBtn');
+            saveBtn.disabled = false;
+            saveBtn.style.display = 'none';
+
+            const submitBtn = document.getElementById('submitAnswerBtn');
+            submitBtn.disabled = false;
+            submitBtn.style.display = 'flex';
+            submitBtn.innerHTML = `
+                <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+                Submit My Answer
+            `;
+
+            // Clear partner answer previews
+            document.querySelectorAll('.partner-answer-preview').forEach(el => el.remove());
+
+            updateAnswerUI();
+
+            generateBtn.textContent = 'Draw Another';
+        }
+
+        // Typing indicator for answers
+        function setupTypingIndicator(input) {
+            input.addEventListener('input', () => {
+                sendTyping(true);
+                clearTimeout(typingTimeout);
+                typingTimeout = setTimeout(() => {
+                    sendTyping(false);
+                    // Also send the current answer
+                    sendAnswer(input.value);
+                }, 500);
+            });
+        }
+
+        // Setup typing for the correct input based on partner selection
+        answer1Input.addEventListener('input', () => {
+            if (myPartner === '1') {
+                sendTyping(true);
+                clearTimeout(typingTimeout);
+                typingTimeout = setTimeout(() => {
+                    sendTyping(false);
+                    sendAnswer(answer1Input.value);
+                }, 500);
+            }
+        });
+
+        answer2Input.addEventListener('input', () => {
+            if (myPartner === '2') {
+                sendTyping(true);
+                clearTimeout(typingTimeout);
+                typingTimeout = setTimeout(() => {
+                    sendTyping(false);
+                    sendAnswer(answer2Input.value);
+                }, 500);
+            }
+        });
+
+        // Register handler for AI responses (only if Poe API available)
+        if (hasPoeAPI) {
+            window.Poe.registerHandler('question-handler', (result) => {
+                const msg = result.responses[0];
+
+                if (msg.status === 'error') {
+                    // Fallback to preset question on error
+                    const question = getRandomPresetQuestion(currentCategory);
+                    displayQuestion(question, currentCategory);
+                    return;
+                }
+
+                if (msg.status === 'complete') {
+                    let question = msg.content.trim();
+                    // Remove quotes if present
+                    question = question.replace(/^["']|["']$/g, '');
+                    displayQuestion(question, currentCategory);
+                    isLoading = false;
+                    generateBtn.disabled = false;
+                }
+            });
+        }
+
+        // Generate question
+        generateBtn.addEventListener('click', async () => {
+            if (isLoading) return;
+
+            // Check if it's my turn when connected
+            if (mqttClient && mqttClient.connected && currentTurn !== myPartner) {
+                return; // Not my turn
+            }
+
+            isLoading = true;
+            generateBtn.disabled = true;
+            generateBtn.textContent = 'Creating...';
+
+            // Show loading state
+            questionText.innerHTML = `
+                <div class="loading-state">
+                    <div class="loading-hearts">
+                        <div class="loading-heart"></div>
+                        <div class="loading-heart"></div>
+                        <div class="loading-heart"></div>
+                    </div>
+                    <span class="loading-text">Finding the perfect question...</span>
+                </div>
+            `;
+
+            // If Poe API available, use AI generation
+            if (hasPoeAPI) {
+                const prompt = categoryPrompts[currentCategory];
+                try {
+                    await window.Poe.sendUserMessage(
+                        `@Grok-4-Fast-Non-Reasoning ${prompt} Respond with ONLY the question itself, no explanation or additional text. Make it unique and thought-provoking.`,
+                        {
+                            handler: 'question-handler',
+                            stream: false,
+                            openChat: false
+                        }
+                    );
+                } catch (err) {
+                    // Fallback to preset
+                    const question = getRandomPresetQuestion(currentCategory);
+                    displayQuestion(question, currentCategory);
+                    isLoading = false;
+                    generateBtn.disabled = false;
+                }
+            } else {
+                // Use preset questions
+                setTimeout(() => {
+                    const question = getRandomPresetQuestion(currentCategory);
+                    displayQuestion(question, currentCategory);
+                    isLoading = false;
+                    generateBtn.disabled = false;
+                }, 600); // Small delay for visual effect
+            }
+        });
+
+        // Submit answer event listener (for connected mode)
+        submitAnswerBtn.addEventListener('click', () => {
+            if (!currentQuestion) return;
+
+            const myInput = myPartner === '1' ? answer1Input : answer2Input;
+            const myAnswer = myInput.value.trim();
+
+            if (!myAnswer) {
+                myInput.style.borderColor = 'red';
+                setTimeout(() => {
+                    myInput.style.borderColor = '';
+                }, 2000);
+                return;
+            }
+
+            // Mark as submitted
+            myAnswerSubmitted = true;
+
+            // Send submission to partner (hidden)
+            sendAnswerSubmission(myAnswer);
+
+            // Update UI
+            updateAnswerUI();
+        });
+
+        // Reveal answers event listener
+        revealBtn.addEventListener('click', () => {
+            if (!myAnswerSubmitted || !partnerAnswerSubmitted) return;
+
+            // Send reveal request
+            sendRevealRequest();
+
+            // Reveal locally
+            answersRevealed = true;
+            updateAnswerUI();
+        });
+
+        // Save answers event listener (after reveal)
+        saveAnswerBtn.addEventListener('click', () => {
+            if (!currentQuestion) return;
+
+            const answer1 = answer1Input.value.trim();
+            const answer2 = answer2Input.value.trim();
+
+            // Add to history with answers
+            addToHistory(currentQuestion.question, currentQuestion.category, answer1, answer2);
+
+            // Show saved indicator
+            savedIndicator.classList.add('visible');
+            saveAnswerBtn.disabled = true;
+
+            // Reset current question
+            currentQuestion = null;
+        });
+
+        // Add to history
+        function addToHistory(question, category, answer1 = '', answer2 = '') {
+            // Determine names based on partner roles
+            const name1 = myPartner === '1' ? myName : partnerName;
+            const name2 = myPartner === '2' ? myName : partnerName;
+
+            questionHistory.unshift({
+                question,
+                category,
+                answer1,
+                answer2,
+                name1: name1 || 'Partner 1',
+                name2: name2 || 'Partner 2'
+            });
+
+            // Keep only last 10
+            if (questionHistory.length > 10) {
+                questionHistory.pop();
+            }
+
+            renderHistory();
+        }
+
+        function renderHistory() {
+            if (questionHistory.length === 0) {
+                historyList.innerHTML = '<p class="empty-history">Your questions will appear here as you explore together</p>';
+                return;
+            }
+
+            historyList.innerHTML = questionHistory.map(item => {
+                const hasAnswers = item.answer1 || item.answer2;
+                let answersHtml = '';
+
+                if (hasAnswers) {
+                    answersHtml = `<div class="answers-container">`;
+                    if (item.answer1) {
+                        answersHtml += `
+                            <div class="history-answer">
+                                <div class="history-answer-label">
+                                    <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                                    ${escapeHtml(item.name1 || 'Partner 1')}
+                                </div>
+                                <div class="history-answer-text">${escapeHtml(item.answer1)}</div>
+                            </div>
+                        `;
+                    }
+                    if (item.answer2) {
+                        answersHtml += `
+                            <div class="history-answer">
+                                <div class="history-answer-label">
+                                    <svg viewBox="0 0 32 32"><path d="M16 28C16 28 3 18 3 10.5C3 5.8 6.8 2 11.5 2C14.1 2 16 3.5 16 3.5C16 3.5 17.9 2 20.5 2C25.2 2 29 5.8 29 10.5C29 18 16 28 16 28Z"/></svg>
+                                    ${escapeHtml(item.name2 || 'Partner 2')}
+                                </div>
+                                <div class="history-answer-text">${escapeHtml(item.answer2)}</div>
+                            </div>
+                        `;
+                    }
+                    answersHtml += `</div>`;
+                } else {
+                    answersHtml = `<p class="no-answers-yet">No answers shared yet</p>`;
+                }
+
+                return `
+                    <div class="history-item">
+                        <span class="category-tag">${categoryLabels[item.category]}</span>
+                        <p>${escapeHtml(item.question)}</p>
+                        ${answersHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // =====================
+        // DRAWING GAME SECTION
+        // =====================
+
+        // Game words for drawing
+        const gameWords = [
+            // Animals
+            'cat', 'dog', 'elephant', 'butterfly', 'fish', 'bird', 'rabbit', 'bear', 'lion', 'snake',
+            // Objects
+            'house', 'car', 'tree', 'flower', 'sun', 'moon', 'star', 'heart', 'book', 'phone',
+            'umbrella', 'guitar', 'pizza', 'ice cream', 'cake', 'balloon', 'camera', 'glasses',
+            // Nature
+            'mountain', 'beach', 'rainbow', 'cloud', 'rain', 'snowflake', 'leaf', 'mushroom',
+            // Romance themed
+            'kiss', 'hug', 'ring', 'rose', 'candle', 'wine', 'sunset', 'dance', 'letter', 'gift'
+        ];
+
+        // Game state
+        let gameActive = false;
+        let isDrawer = false;
+        let currentGameWord = '';
+        let guessHistory = [];
+        let lastCorrectGuess = '';
+        let soloMode = false;
+
+        // Canvas elements
+        const drawingCanvas = document.getElementById('drawingCanvas');
+        const viewingCanvas = document.getElementById('viewingCanvas');
+        const drawingCtx = drawingCanvas ? drawingCanvas.getContext('2d') : null;
+        const viewingCtx = viewingCanvas ? viewingCanvas.getContext('2d') : null;
+
+        // Game UI elements
+        const gameSection = document.getElementById('gameSection');
+        const drawerView = document.getElementById('drawerView');
+        const guesserView = document.getElementById('guesserView');
+        const gameResultView = document.getElementById('gameResultView');
+        const waitingView = document.getElementById('waitingView');
+        const gameWordEl = document.getElementById('gameWord');
+        const guessInput = document.getElementById('guessInput');
+        const submitGuessBtn = document.getElementById('submitGuessBtn');
+        const guessHistoryEl = document.getElementById('guessHistory');
+        const myGuessHistoryEl = document.getElementById('myGuessHistory');
+        const markCorrectBtn = document.getElementById('markCorrectBtn');
+        const newWordBtn = document.getElementById('newWordBtn');
+        const newRoundBtn = document.getElementById('newRoundBtn');
+        const soloPlayBtn = document.getElementById('soloPlayBtn');
+        const clearCanvasBtn = document.getElementById('clearCanvasBtn');
+        const cardArea = document.querySelector('.card-area');
+
+        // Drawing state
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let currentColor = '#4a3333';
+        let currentSize = 6;
+        let currentTool = 'brush';
+        let drawingData = [];
+
+        // Initialize canvases
+        function initCanvas(canvas, ctx) {
+            if (!canvas || !ctx) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+
+            ctx.scale(dpr, dpr);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Fill with white/dark background
+            const isDark = document.documentElement.classList.contains('dark');
+            ctx.fillStyle = isDark ? '#2a2a2a' : '#ffffff';
+            ctx.fillRect(0, 0, rect.width, rect.height);
+        }
+
+        function resizeCanvases() {
+            initCanvas(drawingCanvas, drawingCtx);
+            initCanvas(viewingCanvas, viewingCtx);
+        }
+
+        // Debounced resize
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(resizeCanvases, 200);
+        });
+
+        // Drawing functions
+        function getCanvasCoords(canvas, e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function startDrawing(e) {
+            if (!isDrawer || !gameActive) return;
+            e.preventDefault();
+
+            isDrawing = true;
+            const coords = getCanvasCoords(drawingCanvas, e);
+            lastX = coords.x;
+            lastY = coords.y;
+
+            // Draw a dot for single clicks
+            drawingCtx.beginPath();
+            drawingCtx.arc(lastX, lastY, currentSize / 2, 0, Math.PI * 2);
+            drawingCtx.fillStyle = currentTool === 'eraser' ?
+                (document.documentElement.classList.contains('dark') ? '#2a2a2a' : '#ffffff') :
+                currentColor;
+            drawingCtx.fill();
+
+            // Send start point
+            sendDrawingData({
+                type: 'start',
+                x: lastX,
+                y: lastY,
+                color: currentTool === 'eraser' ?
+                    (document.documentElement.classList.contains('dark') ? '#2a2a2a' : '#ffffff') :
+                    currentColor,
+                size: currentSize
+            });
+        }
+
+        function draw(e) {
+            if (!isDrawing || !isDrawer || !gameActive) return;
+            e.preventDefault();
+
+            const coords = getCanvasCoords(drawingCanvas, e);
+            const color = currentTool === 'eraser' ?
+                (document.documentElement.classList.contains('dark') ? '#2a2a2a' : '#ffffff') :
+                currentColor;
+
+            drawingCtx.beginPath();
+            drawingCtx.strokeStyle = color;
+            drawingCtx.lineWidth = currentSize;
+            drawingCtx.moveTo(lastX, lastY);
+            drawingCtx.lineTo(coords.x, coords.y);
+            drawingCtx.stroke();
+
+            // Send drawing data
+            sendDrawingData({
+                type: 'draw',
+                x1: lastX,
+                y1: lastY,
+                x2: coords.x,
+                y2: coords.y,
+                color: color,
+                size: currentSize
+            });
+
+            lastX = coords.x;
+            lastY = coords.y;
+        }
+
+        function stopDrawing(e) {
+            if (e) e.preventDefault();
+            isDrawing = false;
+        }
+
+        // Attach drawing events
+        if (drawingCanvas) {
+            drawingCanvas.addEventListener('mousedown', startDrawing);
+            drawingCanvas.addEventListener('mousemove', draw);
+            drawingCanvas.addEventListener('mouseup', stopDrawing);
+            drawingCanvas.addEventListener('mouseout', stopDrawing);
+
+            drawingCanvas.addEventListener('touchstart', startDrawing, { passive: false });
+            drawingCanvas.addEventListener('touchmove', draw, { passive: false });
+            drawingCanvas.addEventListener('touchend', stopDrawing);
+            drawingCanvas.addEventListener('touchcancel', stopDrawing);
+        }
+
+        // Tool selection
+        document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentTool = btn.dataset.tool;
+            });
+        });
+
+        // Color selection
+        document.querySelectorAll('.color-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.color-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentColor = btn.dataset.color;
+                // Switch to brush when selecting color
+                currentTool = 'brush';
+                document.querySelectorAll('.tool-btn[data-tool]').forEach(b => {
+                    b.classList.toggle('active', b.dataset.tool === 'brush');
+                });
+            });
+        });
+
+        // Size selection
+        document.querySelectorAll('.size-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentSize = parseInt(btn.dataset.size);
+            });
+        });
+
+        // Clear canvas
+        if (clearCanvasBtn) {
+            clearCanvasBtn.addEventListener('click', () => {
+                if (!isDrawer || !gameActive) return;
+                clearCanvas(drawingCanvas, drawingCtx);
+                sendDrawingData({ type: 'clear' });
+            });
+        }
+
+        function clearCanvas(canvas, ctx) {
+            if (!canvas || !ctx) return;
+            const rect = canvas.getBoundingClientRect();
+            const isDark = document.documentElement.classList.contains('dark');
+            ctx.fillStyle = isDark ? '#2a2a2a' : '#ffffff';
+            ctx.fillRect(0, 0, rect.width, rect.height);
+        }
+
+        // MQTT Game functions
+        function sendDrawingData(data) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/game/draw';
+            mqttClient.publish(topic, JSON.stringify({ ...data, sender: myPartner, timestamp: Date.now() }));
+        }
+
+        function sendGuess(guess) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/game/guess';
+            mqttClient.publish(topic, JSON.stringify({ guess, sender: myPartner, name: myName, timestamp: Date.now() }));
+        }
+
+        function sendGameStart(word) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/game/start';
+            mqttClient.publish(topic, JSON.stringify({ drawer: myPartner, timestamp: Date.now() }));
+        }
+
+        function sendCorrectGuess(word) {
+            if (!mqttClient || !roomCode) return;
+            const topic = TOPIC_PREFIX + roomCode + '/game/correct';
+            mqttClient.publish(topic, JSON.stringify({ word, sender: myPartner, timestamp: Date.now() }));
+        }
+
+        // Receive drawing on viewing canvas
+        function receiveDrawing(data) {
+            if (!viewingCtx || !viewingCanvas) return;
+
+            if (data.type === 'clear') {
+                clearCanvas(viewingCanvas, viewingCtx);
+            } else if (data.type === 'start') {
+                viewingCtx.beginPath();
+                viewingCtx.arc(data.x, data.y, data.size / 2, 0, Math.PI * 2);
+                viewingCtx.fillStyle = data.color;
+                viewingCtx.fill();
+            } else if (data.type === 'draw') {
+                viewingCtx.beginPath();
+                viewingCtx.strokeStyle = data.color;
+                viewingCtx.lineWidth = data.size;
+                viewingCtx.moveTo(data.x1, data.y1);
+                viewingCtx.lineTo(data.x2, data.y2);
+                viewingCtx.stroke();
+            }
+        }
+
+        // Start a new game/word
+        function startGame(asSoloDrawer = false) {
+            gameActive = true;
+            soloMode = asSoloDrawer && !partnerOnline;
+            guessHistory = [];
+            lastCorrectGuess = '';
+
+            // Determine who is the drawer (person who clicked, or in connected mode, alternate)
+            if (soloMode) {
+                isDrawer = true;
+            } else {
+                // The person who initiated the game is the drawer
+                isDrawer = currentTurn === myPartner;
+            }
+
+            // Pick a random word
+            currentGameWord = gameWords[Math.floor(Math.random() * gameWords.length)];
+
+            // Update UI
+            updateGameUI();
+
+            // Clear canvases
+            clearCanvas(drawingCanvas, drawingCtx);
+            clearCanvas(viewingCanvas, viewingCtx);
+
+            // Resize canvases
+            setTimeout(resizeCanvases, 50);
+
+            // Notify partner
+            if (!soloMode && mqttClient && roomCode) {
+                sendGameStart(currentGameWord);
+            }
+        }
+
+        function updateGameUI() {
+            if (!gameSection) return;
+
+            // Hide all views
+            drawerView.style.display = 'none';
+            guesserView.style.display = 'none';
+            gameResultView.style.display = 'none';
+            waitingView.style.display = 'none';
+
+            if (!gameActive) {
+                // Show waiting view if not connected
+                if (!partnerOnline && !soloMode) {
+                    waitingView.style.display = 'block';
+                } else {
+                    drawerView.style.display = 'block';
+                    gameWordEl.textContent = '—';
+                }
+                return;
+            }
+
+            if (isDrawer) {
+                drawerView.style.display = 'block';
+                gameWordEl.textContent = currentGameWord;
+                updateGuessHistoryUI();
+            } else {
+                guesserView.style.display = 'block';
+                updateMyGuessHistoryUI();
+            }
+        }
+
+        function updateGuessHistoryUI() {
+            if (!guessHistoryEl) return;
+            if (guessHistory.length === 0) {
+                guessHistoryEl.innerHTML = '<p style="text-align: center; color: var(--text-secondary); font-style: italic; font-size: 0.85rem;">No guesses yet...</p>';
+                markCorrectBtn.style.display = 'none';
+                return;
+            }
+
+            guessHistoryEl.innerHTML = guessHistory.map(g => `
+                <div class="guess-item ${g.correct ? 'correct' : 'incorrect'}">
+                    <span>${escapeHtml(g.name || 'Partner')}: ${escapeHtml(g.guess)}</span>
+                    ${g.correct ? '<span style="color: var(--success);">✓</span>' : ''}
+                </div>
+            `).join('');
+
+            // Show mark correct button if there's a pending guess
+            const lastGuess = guessHistory[guessHistory.length - 1];
+            if (lastGuess && !lastGuess.correct) {
+                markCorrectBtn.style.display = 'inline-flex';
+                lastCorrectGuess = lastGuess.guess;
+            } else {
+                markCorrectBtn.style.display = 'none';
+            }
+        }
+
+        function updateMyGuessHistoryUI() {
+            if (!myGuessHistoryEl) return;
+            const myGuesses = guessHistory.filter(g => g.sender === myPartner);
+            if (myGuesses.length === 0) {
+                myGuessHistoryEl.innerHTML = '';
+                return;
+            }
+
+            myGuessHistoryEl.innerHTML = myGuesses.map(g => `
+                <div class="guess-item ${g.correct ? 'correct' : 'incorrect'}">
+                    <span>${escapeHtml(g.guess)}</span>
+                    ${g.correct ? '<span style="color: var(--success);">✓ Correct!</span>' : '<span style="color: #e74c3c;">✗</span>'}
+                </div>
+            `).join('');
+        }
+
+        function showGameResult(word, wasCorrect = true) {
+            gameActive = false;
+
+            drawerView.style.display = 'none';
+            guesserView.style.display = 'none';
+            waitingView.style.display = 'none';
+            gameResultView.style.display = 'block';
+
+            document.getElementById('resultTitle').textContent = wasCorrect ? '🎉 Correct!' : 'Game Over';
+            document.getElementById('resultWord').textContent = word;
+        }
+
+        // Event listeners
+        if (newWordBtn) {
+            newWordBtn.addEventListener('click', () => {
+                if (partnerOnline || soloMode) {
+                    startGame(soloMode);
+                } else {
+                    startGame(true); // Solo mode
+                }
+            });
+        }
+
+        if (soloPlayBtn) {
+            soloPlayBtn.addEventListener('click', () => {
+                soloMode = true;
+                startGame(true);
+            });
+        }
+
+        if (newRoundBtn) {
+            newRoundBtn.addEventListener('click', () => {
+                // Switch drawer
+                if (!soloMode) {
+                    currentTurn = currentTurn === '1' ? '2' : '1';
+                    sendTurnUpdate(currentTurn);
+                }
+                startGame(soloMode);
+            });
+        }
+
+        if (submitGuessBtn && guessInput) {
+            const submitGuess = () => {
+                const guess = guessInput.value.trim().toLowerCase();
+                if (!guess) return;
+
+                guessHistory.push({
+                    guess: guess,
+                    sender: myPartner,
+                    name: myName,
+                    correct: false,
+                    timestamp: Date.now()
+                });
+
+                sendGuess(guess);
+                guessInput.value = '';
+                updateMyGuessHistoryUI();
+            };
+
+            submitGuessBtn.addEventListener('click', submitGuess);
+            guessInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') submitGuess();
+            });
+        }
+
+        if (markCorrectBtn) {
+            markCorrectBtn.addEventListener('click', () => {
+                if (!lastCorrectGuess || !currentGameWord) return;
+
+                // Mark the last guess as correct
+                const lastGuess = guessHistory[guessHistory.length - 1];
+                if (lastGuess) {
+                    lastGuess.correct = true;
+                }
+
+                // Send correct notification
+                sendCorrectGuess(currentGameWord);
+
+                // Show result
+                showGameResult(currentGameWord, true);
+            });
+        }
+
+        // Handle game category selection
+        function showGameSection() {
+            if (cardArea) cardArea.style.display = 'none';
+            if (gameSection) {
+                gameSection.classList.add('active');
+
+                // Initialize canvases on first show
+                setTimeout(resizeCanvases, 100);
+
+                // Show appropriate view
+                if (!partnerOnline && !soloMode) {
+                    waitingView.style.display = 'block';
+                    drawerView.style.display = 'none';
+                } else if (!gameActive) {
+                    drawerView.style.display = 'block';
+                    waitingView.style.display = 'none';
+                }
+            }
+        }
+
+        function hideGameSection() {
+            if (gameSection) gameSection.classList.remove('active');
+            if (cardArea) cardArea.style.display = '';
+        }
+
+        // Extend handleMessage for game messages
+        const originalHandleMessage = handleMessage;
+        handleMessage = function(topic, messageStr) {
+            try {
+                const data = JSON.parse(messageStr);
+                const topicParts = topic.split('/');
+
+                if (topicParts[3] === 'game') {
+                    const gameType = topicParts[4];
+
+                    if (gameType === 'draw' && data.sender !== myPartner) {
+                        receiveDrawing(data);
+                    } else if (gameType === 'guess' && data.sender !== myPartner) {
+                        // Receive guess from partner
+                        guessHistory.push({
+                            guess: data.guess,
+                            sender: data.sender,
+                            name: data.name || 'Partner',
+                            correct: false,
+                            timestamp: data.timestamp
+                        });
+                        updateGuessHistoryUI();
+                    } else if (gameType === 'start' && data.drawer !== myPartner) {
+                        // Partner started a game, we're the guesser
+                        gameActive = true;
+                        isDrawer = false;
+                        currentGameWord = ''; // We don't know the word
+                        guessHistory = [];
+                        clearCanvas(viewingCanvas, viewingCtx);
+                        setTimeout(resizeCanvases, 50);
+                        updateGameUI();
+                    } else if (gameType === 'correct') {
+                        // Game ended - guess was correct
+                        const correctWord = data.word;
+                        if (data.sender !== myPartner) {
+                            // We were guessing and got it right!
+                            const lastGuess = guessHistory[guessHistory.length - 1];
+                            if (lastGuess) lastGuess.correct = true;
+                        }
+                        showGameResult(correctWord, true);
+                    }
+                    return;
+                }
+            } catch (e) {
+                console.error('Game message parse error:', e);
+            }
+
+            // Call original handler for non-game messages
+            originalHandleMessage(topic, messageStr);
+        };
+
+        // Modify category button click to handle game
+        categoryBtns.forEach(btn => {
+            const originalClick = btn.onclick;
+            btn.addEventListener('click', () => {
+                const category = btn.dataset.category;
+
+                // Update active state
+                categoryBtns.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                currentCategory = category;
+
+                if (category === 'game') {
+                    showGameSection();
+                } else {
+                    hideGameSection();
+                }
+            });
+        });
+
+        // PDF Download functionality
+        const downloadPdfBtn = document.getElementById('downloadPdfBtn');
+
+        downloadPdfBtn.addEventListener('click', generatePDF);
+
+        async function generatePDF() {
+            if (questionHistory.length === 0) {
+                showNotification('No questions to download yet');
+                return;
+            }
+
+            downloadPdfBtn.disabled = true;
+            downloadPdfBtn.innerHTML = `
+                <svg viewBox="0 0 24 24" style="animation: spin 1s linear infinite;"><path d="M12 4V2A10 10 0 0 0 2 12h2a8 8 0 0 1 8-8z"/></svg>
+                Generating...
+            `;
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const isDark = document.documentElement.classList.contains('dark');
+
+                // Define colors matching the app (RGB values)
+                const colors = isDark ? {
+                    bgPrimary: [26, 18, 21],
+                    bgSecondary: [37, 26, 28],
+                    textPrimary: [245, 230, 232],
+                    textSecondary: [201, 165, 169],
+                    accent: [232, 132, 140],
+                    accentLight: [201, 101, 110],
+                    cardBg: [42, 31, 33]
+                } : {
+                    bgPrimary: [254, 249, 247],
+                    bgSecondary: [255, 245, 243],
+                    textPrimary: [74, 51, 51],
+                    textSecondary: [122, 90, 90],
+                    accent: [201, 101, 110],
+                    accentLight: [232, 165, 171],
+                    cardBg: [255, 255, 255]
+                };
+
+                const pdf = new jsPDF({
+                    orientation: 'portrait',
+                    unit: 'mm',
+                    format: 'a4'
+                });
+
+                const pageWidth = pdf.internal.pageSize.getWidth();
+                const pageHeight = pdf.internal.pageSize.getHeight();
+                const margin = 20;
+                const contentWidth = pageWidth - (margin * 2);
+                let yPos = margin;
+
+                // Helper function to add new page if needed
+                function checkPageBreak(neededHeight) {
+                    if (yPos + neededHeight > pageHeight - margin) {
+                        pdf.addPage();
+                        // Fill background
+                        pdf.setFillColor(...colors.bgPrimary);
+                        pdf.rect(0, 0, pageWidth, pageHeight, 'F');
+                        yPos = margin;
+                        return true;
+                    }
+                    return false;
+                }
+
+                // Fill background
+                pdf.setFillColor(...colors.bgPrimary);
+                pdf.rect(0, 0, pageWidth, pageHeight, 'F');
+
+                // Draw heart icon
+                pdf.setFillColor(...colors.accent);
+                const heartX = pageWidth / 2;
+                const heartY = yPos + 8;
+                // Simple heart using bezier curves
+                pdf.setDrawColor(...colors.accent);
+                pdf.setLineWidth(0.5);
+
+                // Title
+                yPos += 5;
+                pdf.setFontSize(28);
+                pdf.setTextColor(...colors.textPrimary);
+                pdf.setFont('helvetica', 'bold');
+                pdf.text('BetweenUs', pageWidth / 2, yPos + 12, { align: 'center' });
+
+                // Tagline
+                yPos += 18;
+                pdf.setFontSize(12);
+                pdf.setFont('helvetica', 'italic');
+                pdf.setTextColor(...colors.textSecondary);
+                pdf.text('Questions for Lovers', pageWidth / 2, yPos, { align: 'center' });
+
+                // Date
+                yPos += 8;
+                pdf.setFontSize(10);
+                pdf.setFont('helvetica', 'normal');
+                const dateStr = 'Your Journey • ' + new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+                pdf.text(dateStr, pageWidth / 2, yPos, { align: 'center' });
+
+                // Header line
+                yPos += 8;
+                pdf.setDrawColor(...colors.accentLight);
+                pdf.setLineWidth(0.5);
+                pdf.line(margin, yPos, pageWidth - margin, yPos);
+
+                // Journey title
+                yPos += 15;
+                pdf.setFontSize(16);
+                pdf.setFont('helvetica', 'bold');
+                pdf.setTextColor(...colors.textPrimary);
+                pdf.text('Your Journey', margin, yPos);
+
+                // Gradient line after title
+                yPos += 3;
+                pdf.setDrawColor(...colors.accentLight);
+                pdf.setLineWidth(0.3);
+                pdf.line(margin + 35, yPos, pageWidth - margin, yPos);
+
+                yPos += 12;
+
+                // Render each question
+                for (const item of questionHistory) {
+                    const hasAnswers = item.answer1 || item.answer2;
+
+                    // Calculate card height
+                    pdf.setFontSize(10);
+                    const questionLines = pdf.splitTextToSize(item.question, contentWidth - 16);
+                    let cardHeight = 24 + (questionLines.length * 5);
+
+                    if (hasAnswers) {
+                        cardHeight += 8; // Separator
+                        if (item.answer1) {
+                            const answer1Lines = pdf.splitTextToSize(item.answer1, contentWidth - 24);
+                            cardHeight += 18 + (answer1Lines.length * 4.5);
+                        }
+                        if (item.answer2) {
+                            const answer2Lines = pdf.splitTextToSize(item.answer2, contentWidth - 24);
+                            cardHeight += 18 + (answer2Lines.length * 4.5);
+                        }
+                    } else {
+                        cardHeight += 12;
+                    }
+
+                    checkPageBreak(cardHeight + 10);
+
+                    // Card background
+                    pdf.setFillColor(...colors.cardBg);
+                    pdf.roundedRect(margin, yPos, contentWidth, cardHeight, 3, 3, 'F');
+
+                    // Left accent border
+                    pdf.setFillColor(...colors.accent);
+                    pdf.rect(margin, yPos, 1.5, cardHeight, 'F');
+
+                    // Category tag
+                    let innerY = yPos + 8;
+                    pdf.setFontSize(8);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.setTextColor(...colors.accent);
+                    pdf.text((categoryLabels[item.category] || item.category).toUpperCase(), margin + 8, innerY);
+
+                    // Question
+                    innerY += 8;
+                    pdf.setFontSize(11);
+                    pdf.setFont('helvetica', 'normal');
+                    pdf.setTextColor(...colors.textPrimary);
+                    pdf.text(questionLines, margin + 8, innerY);
+                    innerY += questionLines.length * 5;
+
+                    if (hasAnswers) {
+                        // Separator line
+                        innerY += 4;
+                        pdf.setDrawColor(...colors.accentLight);
+                        pdf.setLineWidth(0.2);
+                        pdf.line(margin + 8, innerY, margin + contentWidth - 8, innerY);
+                        innerY += 6;
+
+                        // Answer 1
+                        if (item.answer1) {
+                            // Answer background
+                            const answer1Lines = pdf.splitTextToSize(item.answer1, contentWidth - 24);
+                            const ans1Height = 12 + (answer1Lines.length * 4.5);
+                            pdf.setFillColor(...colors.bgSecondary);
+                            pdf.roundedRect(margin + 6, innerY, contentWidth - 12, ans1Height, 2, 2, 'F');
+
+                            // Label
+                            innerY += 7;
+                            pdf.setFontSize(8);
+                            pdf.setFont('helvetica', 'bold');
+                            pdf.setTextColor(...colors.accent);
+                            pdf.text(item.name1 || 'Partner 1', margin + 12, innerY);
+
+                            // Answer text
+                            innerY += 5;
+                            pdf.setFontSize(9);
+                            pdf.setFont('helvetica', 'normal');
+                            pdf.setTextColor(...colors.textPrimary);
+                            pdf.text(answer1Lines, margin + 12, innerY);
+                            innerY += (answer1Lines.length * 4.5) + 4;
+                        }
+
+                        // Answer 2
+                        if (item.answer2) {
+                            // Answer background
+                            const answer2Lines = pdf.splitTextToSize(item.answer2, contentWidth - 24);
+                            const ans2Height = 12 + (answer2Lines.length * 4.5);
+                            pdf.setFillColor(...colors.bgSecondary);
+                            pdf.roundedRect(margin + 6, innerY, contentWidth - 12, ans2Height, 2, 2, 'F');
+
+                            // Label
+                            innerY += 7;
+                            pdf.setFontSize(8);
+                            pdf.setFont('helvetica', 'bold');
+                            pdf.setTextColor(...colors.accent);
+                            pdf.text(item.name2 || 'Partner 2', margin + 12, innerY);
+
+                            // Answer text
+                            innerY += 5;
+                            pdf.setFontSize(9);
+                            pdf.setFont('helvetica', 'normal');
+                            pdf.setTextColor(...colors.textPrimary);
+                            pdf.text(answer2Lines, margin + 12, innerY);
+                        }
+                    } else {
+                        innerY += 6;
+                        pdf.setFontSize(9);
+                        pdf.setFont('helvetica', 'italic');
+                        pdf.setTextColor(...colors.textSecondary);
+                        pdf.text('No answers shared yet', margin + 8, innerY);
+                    }
+
+                    yPos += cardHeight + 8;
+                }
+
+                // Footer
+                checkPageBreak(25);
+                yPos += 5;
+                pdf.setDrawColor(...colors.accentLight);
+                pdf.setLineWidth(0.3);
+                pdf.line(margin, yPos, pageWidth - margin, yPos);
+                yPos += 10;
+                pdf.setFontSize(9);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setTextColor(...colors.textSecondary);
+                pdf.text('Made with love for lovers everywhere', pageWidth / 2, yPos, { align: 'center' });
+
+                // Save the PDF
+                pdf.save(`BetweenUs-Journey-${new Date().toISOString().split('T')[0]}.pdf`);
+
+                showNotification('Journal downloaded successfully!');
+            } catch (error) {
+                console.error('PDF generation failed:', error);
+                showNotification('Failed to generate PDF');
+            } finally {
+                downloadPdfBtn.disabled = false;
+                downloadPdfBtn.innerHTML = `
+                    <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 2l5 5h-5V4zm-1 14h-2v-4H8l4-4 4 4h-2v4z"/></svg>
+                    Download PDF
+                `;
+            }
+        }
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: var(--accent);
+                color: white;
+                padding: 12px 24px;
+                border-radius: 30px;
+                font-family: 'Nunito', sans-serif;
+                font-size: 0.9rem;
+                box-shadow: 0 4px 20px var(--accent-glow);
+                z-index: 10000;
+                animation: fadeIn 0.3s ease-out;
+            `;
+            notification.textContent = message;
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transition = 'opacity 0.3s ease-out';
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+    </script>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('service-worker.js')
+                    .then(registration => {
+                        console.log('SW registered:', registration.scope);
+
+                        // Check for updates
+                        registration.addEventListener('updatefound', () => {
+                            const newWorker = registration.installing;
+                            newWorker.addEventListener('statechange', () => {
+                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                    // New version available
+                                    console.log('New version available!');
+                                }
+                            });
+                        });
+                    })
+                    .catch(error => {
+                        console.log('SW registration failed:', error);
+                    });
+            });
+        }
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+
